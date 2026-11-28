@@ -1,0 +1,338 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lotus</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #080f1c;
+    overflow: hidden;
+}
+
+canvas {
+    width: 100vw;
+    height: 100vh;
+    display: block;
+}
+
+.message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #e2f5ff;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 30px;
+    font-style: italic;
+    letter-spacing: 3px;
+    white-space: nowrap;
+    text-shadow: 0 0 12px #82cfff;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+}
+
+#stars {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 0 7px #ffffff;
+    opacity: 0;
+    animation: twinkle 3s infinite ease-in-out;
+}
+
+@keyframes twinkle {
+    0%, 100% { opacity: .1; }
+    50% { opacity: .9; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="message">i luv my gf</div>
+<div id="stars"></div>
+<canvas id="flower"></canvas>
+
+<script>
+
+/* YILDIZLAR */
+const stars = document.getElementById("stars");
+
+for (let i = 0; i < 120; i++) {
+    const star = document.createElement("div");
+    star.className = "star";
+
+    const size = Math.random() * 2 + 0.5;
+
+    star.style.width = size + "px";
+    star.style.height = size + "px";
+    star.style.left = Math.random() * 100 + "%";
+    star.style.top = Math.random() * 100 + "%";
+    star.style.animationDelay = Math.random() * 5 + "s";
+    star.style.animationDuration = (2 + Math.random() * 4) + "s";
+
+    stars.appendChild(star);
+}
+
+/* CANVAS */
+const canvas = document.getElementById("flower");
+const ctx = canvas.getContext("2d");
+const message = document.querySelector(".message");
+
+let W, H;
+let sceneFade = 1;
+
+function resize() {
+    W = innerWidth;
+    H = innerHeight;
+
+    canvas.width = W * devicePixelRatio;
+    canvas.height = H * devicePixelRatio;
+
+    ctx.setTransform(
+        devicePixelRatio, 0,
+        0, devicePixelRatio,
+        0, 0
+    );
+}
+
+resize();
+addEventListener("resize", resize);
+
+/* MAVİ LOTUS RENKLERİ */
+const purple = [
+    "#b8e8ff",
+    "#8bd3ff",
+    "#62b8f5",
+    "#d6f2ff",
+    "#4b91d0",
+    "#a4dcff"
+];
+
+/* YEŞİL GÖVDE */
+const green = [
+    "#75e99b",
+    "#43b976",
+    "#9affb8",
+    "#55cc85"
+];
+
+const chars = "░▒▓█╱╲│┊┆*.+";
+
+/* RASTGELE DEĞER */
+function rand(seed) {
+    let x = Math.sin(seed * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+/* KARAKTER ÇİZİMİ */
+function text(ch, x, y, color, size = 10, alpha = 1) {
+    ctx.globalAlpha = alpha * sceneFade;
+    ctx.fillStyle = color;
+    ctx.font = size + "px monospace";
+    ctx.fillText(ch, x, y);
+}
+
+/* LOTUS YAPRAKLARI */
+function petal(cx, cy, angle, length, width, progress, seed) {
+
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+
+    const px = -dy;
+    const py = dx;
+
+    const steps = 32;
+
+    for (let i = 1; i < steps; i++) {
+
+        const t = i / steps;
+        if (t > progress) continue;
+
+        const spread = Math.sin(t * Math.PI) * width;
+        const rows = 8;
+
+        for (let j = 0; j <= rows; j++) {
+
+            const s = (j / rows) * 2 - 1;
+
+            const x = cx + dx * t * length + px * s * spread;
+            const y = cy + dy * t * length + py * s * spread;
+
+            if (rand(seed + i * 30 + j) > 0.83) continue;
+
+            const ch = chars[
+                Math.floor(rand(seed + i * 8 + j) * chars.length)
+            ];
+
+            const color = purple[
+                Math.floor(rand(seed + j + i) * purple.length)
+            ];
+
+            const pulse = 0.65 + 0.35 *
+                Math.sin(performance.now() / 550 + i + j);
+
+            text(ch, x, y, color, 9, pulse);
+        }
+    }
+}
+
+/* GÖVDE VE YAPRAKLAR */
+function stem(cx, bottom, top, growth, time) {
+
+    /* GÖVDE AŞAĞIDAN YUKARIYA BÜYÜR */
+    for (let i = 0; i < 90; i++) {
+
+        const t = i / 90;
+        if (t > growth) continue;
+
+        const y = bottom + t * (top - bottom);
+        const sway = Math.sin(time / 1300 + t * 4) * 5;
+        const x = cx + sway;
+
+        text(
+            ["┃", "│", "╎", "║", "|"][i % 5],
+            x,
+            y,
+            green[i % green.length],
+            11,
+            0.8
+        );
+    }
+
+    /* YAN YAPRAKLAR */
+    for (const side of [-1, 1]) {
+
+        const start = 0.48;
+
+        for (let i = 0; i < 36; i++) {
+
+            const t = i / 36;
+            if (t > growth) continue;
+
+            const x = cx + side * (12 + t * 85);
+            const y = bottom + start * (top - bottom) + t * 110;
+
+            const ch = ["╱", "╲", "/", "\\", "░"][i % 5];
+
+            text(
+                ch,
+                x,
+                y,
+                green[i % green.length],
+                11,
+                0.8
+            );
+        }
+    }
+}
+
+/* ANA ANİMASYON */
+function draw(time) {
+
+    ctx.clearRect(0, 0, W, H);
+
+    const seconds = time / 1000;
+    const cycle = seconds % 12;
+
+    /* GÖVDE BÜYÜMESİ */
+    const grow = Math.min(1, cycle / 4);
+
+    /* ÇİÇEĞİN AÇILMASI */
+    const bloom = cycle < 4 ? 0 :
+                  cycle < 6 ? (cycle - 4) / 2 :
+                  cycle < 9 ? 1 :
+                  Math.max(0, (12 - cycle) / 3);
+
+    /* HER ŞEY BİRLİKTE KAYBOLUR */
+    sceneFade = cycle < 9 ? 1 :
+                Math.max(0, (12 - cycle) / 3);
+
+    message.style.opacity =
+        Math.min(1, Math.max(0, (cycle - 4) / 1.5)) * sceneFade;
+
+    const cx = W / 2;
+    const cy = H * 0.27;
+    const bottom = H * 0.86;
+
+    /* GÖVDE */
+    stem(cx, bottom, cy + 25, grow, time);
+
+    /* LOTUS YAPRAKLARI */
+    const petals = [
+        [-Math.PI / 2, 105, 35],
+        [-Math.PI / 2 - 0.48, 100, 35],
+        [-Math.PI / 2 + 0.48, 100, 35],
+        [-Math.PI / 2 - 0.95, 88, 32],
+        [-Math.PI / 2 + 0.95, 88, 32],
+        [-Math.PI / 2 - 1.45, 70, 28],
+        [-Math.PI / 2 + 1.45, 70, 28],
+        [-Math.PI / 2 - 2.0, 58, 25],
+        [-Math.PI / 2 + 2.0, 58, 25]
+    ];
+
+    /* YAPRAKLAR SIRAYLA AÇILIR */
+    for (let i = 0; i < petals.length; i++) {
+
+        const [a, l, wd] = petals[i];
+        const delay = i * 0.07;
+
+        const p = Math.max(
+            0,
+            Math.min(1, (bloom - delay) * 1.5)
+        );
+
+        petal(cx, cy, a, l, wd, p, i * 100 + 5);
+    }
+
+    /* LOTUS MERKEZİ */
+    if (bloom > 0.2) {
+
+        for (let i = 0; i < 14; i++) {
+
+            const a = i * 0.45;
+            const r = rand(i + 7) * 12;
+
+            const x = cx + Math.cos(a) * r;
+            const y = cy + Math.sin(a) * r;
+
+            text("✦", x, y, "#d6f2ff", 12, 0.9);
+        }
+    }
+
+    /* UÇUŞAN PARÇACIKLAR */
+    for (let i = 0; i < 24; i++) {
+
+        const x = rand(i + seconds * 0.4) * W;
+        const y = (rand(i + 22) * H - seconds * 15 + H * 100) % H;
+
+        text(".", x, y, "#719dc9", 8, 0.35);
+    }
+
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+}
+
+requestAnimationFrame(draw);
+
+</script>
+</body>
+</html>
